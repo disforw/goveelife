@@ -139,6 +139,9 @@ class GoveeLifePlatformEntity(CoordinatorEntity, Entity):
     def available(self) -> bool:
         """Return if device is available."""
         # _LOGGER.debug("%s - %s: available", self._api_id, self._identifier)
+        if not self.coordinator.last_update_success:
+            # A failed poll leaves the previous state in the cache: don't present it as current
+            return False
         try:
             entry_data = self.hass.data[DOMAIN][self._entry_id]
             d = self._device_cfg.get("device")
