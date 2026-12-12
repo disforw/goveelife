@@ -24,7 +24,7 @@ from homeassistant.helpers.entity import (
     Entity,
     generate_entity_id,
 )
-from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator, UpdateFailed
 
 from .const import (
     DEFAULT_NAME,
@@ -139,6 +139,9 @@ class GoveeLifePlatformEntity(CoordinatorEntity, Entity):
     def available(self) -> bool:
         """Return if device is available."""
         # _LOGGER.debug("%s - %s: available", self._api_id, self._identifier)
+        if not self.coordinator.last_update_success:
+            # A failed poll leaves the previous state in the cache: don't present it as current
+            return False
         try:
             entry_data = self.hass.data[DOMAIN][self._entry_id]
             d = self._device_cfg.get("device")
@@ -194,28 +197,35 @@ class GoveeAPIUpdateCoordinator(DataUpdateCoordinator):
         self._device_cfg = device_cfg
 
     async def _async_update_data(self):
-        """Fetch data from the API endpoint."""
+        """Fetch data from the API endpoint.
+
+        A failed poll raises UpdateFailed, so the coordinator records the failure and polls again
+        on the next interval. Only a 401 (API key rejected) is an authentication failure:
+        ConfigEntryAuthFailed stops polling until the entry is reloaded, so a rate limit (429)
+        must not raise it.
+        """
+        self._update_scan_interval()
         try:
             entry_data = self.hass.data[DOMAIN][self._entry_id]
             async with asyncio.timeout(entry_data[CONF_PARAMS][CONF_TIMEOUT]):
                 result = await async_GoveeAPI_GetDeviceState(self.hass, self._entry_id, self._device_cfg, True)
-        except TimeoutError:
-            _LOGGER.warning(
-                "%s - GoveeAPIUpdateCoordinator: Govee API unreachable (timeout), will retry on next poll",
-                self._entry_id,
-            )
-            return False
+        except TimeoutError as e:
+            raise UpdateFailed("Govee API unreachable (timeout), will retry on next poll") from e
         except Exception as e:
-            _LOGGER.error(
-                "%s - GoveeAPIUpdateCoordinator: _async_update_data Failed: %s (%s.%s)",
-                self._entry_id,
-                str(e),
-                e.__class__.__module__,
-                type(e).__name__,
-            )
-            return False
+            raise UpdateFailed(
+                f"Govee API state request failed: {e} ({e.__class__.__module__}.{type(e).__name__})"
+            ) from e
 
+        if result == 401:
+            raise ConfigEntryAuthFailed("Govee API rejected the API key (HTTP 401)")
+        if result is not True:
+            # 429 (rate limit), other HTTP errors, or no usable response: retry on the next poll
+            raise UpdateFailed(f"Govee API state request failed ({result}), will retry on next poll")
+
+    def _update_scan_interval(self) -> None:
+        """Apply a changed scan interval from the entry options (or the debug interval)."""
         try:
+            entry_data = self.hass.data[DOMAIN][self._entry_id]
             scan_interval = entry_data.get(CONF_SCAN_INTERVAL)
             debug_file = os.path.dirname(os.path.realpath(__file__)) + STATE_DEBUG_FILENAME
             if os.path.isfile(debug_file) and scan_interval is None:
@@ -228,12 +238,9 @@ class GoveeAPIUpdateCoordinator(DataUpdateCoordinator):
                     self.update_interval = scan_interval
         except Exception as e:
             _LOGGER.warning(
-                "%s - GoveeAPIUpdateCoordinator: _async_update_data update interval change failed: %s (%s.%s)",
+                "%s - GoveeAPIUpdateCoordinator: update interval change failed: %s (%s.%s)",
                 self._entry_id,
                 str(e),
                 e.__class__.__module__,
                 type(e).__name__,
             )
-
-        if result == 429 or result == 401:
-            raise ConfigEntryAuthFailed
