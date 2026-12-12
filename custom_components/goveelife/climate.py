@@ -145,15 +145,28 @@ class GoveeLifeClimate(ClimateEntity, GoveeLifePlatformEntity):
                     self._attr_preset_modes_mapping = {}
                     self._attr_preset_modes_mapping_set = {}
 
+                    # modeValue's own options are keyed by workMode name, not by workMode value:
+                    # each entry is either a plain default (e.g. Boiling's fixed 0) or a nested
+                    # ENUM of that mode's own sub-settings (e.g. Coffee's 1-4 recipe presets).
+                    mode_value_field = next(
+                        (f for f in cap["parameters"]["fields"] if f["fieldName"] == "modeValue"), None
+                    )
+                    mode_value_options = {opt["name"]: opt for opt in (mode_value_field or {}).get("options", [])}
+
                     for workOption in capFieldWork.get("options", []):
                         if workOption["name"] not in self._attr_preset_modes:
                             self._attr_preset_modes.append(workOption["name"])
                             self._attr_preset_modes_mapping[workOption["name"]] = workOption["value"]
-                            # Get the temperature value for this mode
+                            # Get the modeValue to send for this mode: its own default, or - when it
+                            # has none and only a nested ENUM of sub-settings - the first of those,
+                            # since 0 is only a valid value when the capability actually declares it
                             mode_value = 0
-                            for field in cap["parameters"]["fields"]:
-                                if field["fieldName"] == "modeValue" and "defaultValue" in field:
-                                    mode_value = field["defaultValue"]
+                            mode_value_option = mode_value_options.get(workOption["name"])
+                            if mode_value_option:
+                                if "defaultValue" in mode_value_option:
+                                    mode_value = mode_value_option["defaultValue"]
+                                elif mode_value_option.get("options"):
+                                    mode_value = mode_value_option["options"][0].get("value", 0)
                             self._attr_preset_modes_mapping_set[workOption["name"]] = {
                                 "workMode": workOption["value"],
                                 "modeValue": mode_value,

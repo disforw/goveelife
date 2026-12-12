@@ -118,6 +118,54 @@ async def test_set_temperature_uses_the_instance_the_device_exposes(cached_state
     assert sent["value"] == {"temperature": 200, "unit": expected_unit}
 
 
+@pytest.mark.parametrize(
+    ("fixture_file", "preset_mode", "expected_work_mode", "expected_mode_value"),
+    [
+        # H7173: Boiling's modeValue has a plain defaultValue of 0 - must stay 0
+        ("h7173_2026-01-18.json", "Boiling", 2, 0),
+        # H7173: Tea/Coffee/DIY only declare a nested ENUM of recipe presets (1-4), no default -
+        # sending modeValue 0 is invalid and Govee silently ignores it (issue #119)
+        ("h7173_2026-01-18.json", "Tea", 3, 1),
+        ("h7173_2026-01-18.json", "Coffee", 4, 1),
+        ("h7173_2026-01-18.json", "DIY", 1, 1),
+        # H7170: the reverse shape - most modes have a plain default, DIY has the nested ENUM
+        ("h7170_2025-05-31.json", "Green Tea", 2, 0),
+        ("h7170_2025-05-31.json", "DIY", 1, 1),
+    ],
+)
+def test_preset_mode_value_matches_the_capability_schema(
+    fixture_file, preset_mode, expected_work_mode, expected_mode_value
+):
+    """A preset's modeValue must come from its own schema entry, not default to 0 regardless."""
+    device_cfg = _load_device_fixture(fixture_file)
+
+    with patch("custom_components.goveelife.climate.GoveeAPI_GetCachedStateValue"):
+        climate = _create_climate(device_cfg)
+
+    assert climate._attr_preset_modes_mapping_set[preset_mode] == {
+        "workMode": expected_work_mode,
+        "modeValue": expected_mode_value,
+    }
+
+
+async def test_set_preset_mode_sends_a_valid_mode_value():
+    """Selecting Coffee must send a modeValue the kettle accepts, not the invalid default of 0."""
+    device_cfg = _load_device_fixture("h7173_2026-01-18.json")
+
+    with patch("custom_components.goveelife.climate.GoveeAPI_GetCachedStateValue"):
+        climate = _create_climate(device_cfg)
+
+    with patch(
+        "custom_components.goveelife.climate.async_GoveeAPI_ControlDevice",
+        new=AsyncMock(return_value=True),
+    ) as control:
+        climate.async_write_ha_state = MagicMock()
+        await climate.async_set_preset_mode("Coffee")
+
+    sent = control.await_args.args[3]
+    assert sent["value"] == {"workMode": 4, "modeValue": 1}
+
+
 def test_heater_attributes_rendered_in_fahrenheit():
     """The H7130 declares 5-30 Celsius but reports Fahrenheit; HA must show the same values as before."""
     device_cfg = _load_device_fixture("h7130_2024-07-10.json")
