@@ -2,7 +2,7 @@
 
 ## Why It Was Removed
 
-Per-segment light entities were introduced to allow individual control of each LED segment on RGBIC/multi-zone Govee lights (e.g. H60A4, H7127). While functional, this caused significant UX problems for the majority of users:
+Per-segment light entities were introduced to allow individual control of each LED segment on RGBIC/multi-zone Govee lights. While functional, this caused significant UX problems for the majority of users:
 
 - Devices with 15–18 segments spawned 15–18 extra light entities per device
 - Users reported event bus overload and HA instability from the additional polling
@@ -83,7 +83,7 @@ cap["parameters"]["fields"] → fieldName == "segment" → size.max
 
 ## Known Hardware Quirks
 
-- **RGBIC devices (e.g. H60A4):** `brightness=0` alone does not fully turn off the LEDs — hardware clamps to ~1% minimum. Must send `rgb=0` (black) to fully extinguish a segment.
+- **RGBIC devices:** `brightness=0` alone does not fully turn off the LEDs — hardware clamps to ~1% minimum. Must send `rgb=0` (black) to fully extinguish a segment.
 - **Brightness-only devices:** `brightness=0` is sufficient for off.
 
 ---

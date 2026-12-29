@@ -63,7 +63,7 @@ Got something that's not listed, or a device that's only *half* working? That's 
 
 1. 📱 In the **Govee Home** app: **Settings → Apply for API Key** (arrives by email within a few minutes).
 2. In HA: **Settings → Devices & Services → Add Integration → GoveeLife**.
-3. Paste your API key and (optionally) set a poll interval.
+3. Paste your API key (it is hidden while you type) and (optionally) set a poll interval.
 
 > ⏱️ The Govee cloud API is rate-limited. The default poll interval works for most setups — don't go much lower unless you enjoy throttling.
 
@@ -73,6 +73,12 @@ Once added, every device on your account shows up automatically. No further conf
 
 **Device isn't showing up**
 Confirm it's online in the Govee Home app. Not every Govee product is exposed through the cloud API yet — check the [Govee Developer site](https://developer.govee.com/) for coverage, or reload the integration (**Settings → Devices & Services → GoveeLife → ⋮ → Reload**).
+
+**"Needs attention" / re-authentication prompt**
+If the Govee API rejects your API key, Home Assistant asks you to re-authenticate. Choose **Re-authenticate** on the integration (**Settings → Devices & Services → GoveeLife**) and enter the new key — it is checked before it is saved.
+
+**Integration says "Retrying setup"**
+If the Govee cloud is unreachable or rate-limiting you when Home Assistant starts, the integration retries automatically — no reload needed.
 
 **State looks stale / commands feel slow**
 That's usually the cloud API's rate limit, not a bug — HA will catch up on the next poll.
