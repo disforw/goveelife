@@ -91,3 +91,5 @@ PRs welcome! A few guidelines:
 ## ❤️ Credits
 
 Maintained by [@disforw](https://github.com/disforw) and the community, built on the [Govee OpenAPI v2](https://developer.govee.com/).
+
+This integration started from the original goveelife-HA integration by Martin Kraemer ([@mk-maddin](https://github.com/mk-maddin)). Thank you for the foundation! See [NOTICE](NOTICE) for details.

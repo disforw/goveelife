@@ -1,0 +1,19 @@
+GoveeLife for Home Assistant
+Copyright (c) 2026 disforw
+
+Origin of the code
+------------------
+
+This project started from the goveelife-HA Home Assistant integration by
+Martin Kraemer (GitHub: mk-maddin), which was released under the Apache
+License 2.0. Parts of that code are still part of this project. The original
+repository is no longer public.
+
+The original author has confirmed this and agreed to the publication of this
+project under the MIT license (see LICENSE). In his email of 29 December 2026
+he wrote:
+
+    The initial repo [...] is based on apache 2 license. Nevertheless I am
+    happy that the baseline created developed in your hands and I don't want to
+    block any further development. So feel free to continue publishing under
+    the license your repo is currently available at (MIT).
