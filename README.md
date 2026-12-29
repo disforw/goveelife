@@ -45,20 +45,6 @@ We've had real success across these device families — exact models vary, and n
 
 Got something that's not listed, or a device that's only *half* working? That's exactly what [issues](https://github.com/disforw/goveelife/issues) are for — see below.
 
-## 🚀 Installation
-
-### Via HACS (recommended)
-
-1. Make sure [HACS](https://www.hacs.xyz/docs/use/) is installed.
-2. HACS → **⋮** → **Custom repositories** → add `https://github.com/disforw/goveelife` as an **Integration**.
-3. Search for **GoveeLife** in HACS and download it.
-4. Restart Home Assistant.
-
-### Manual
-
-1. Copy `custom_components/goveelife` into your HA `config/custom_components/` folder.
-2. Restart Home Assistant.
-
 ## ⚙️ Setup
 
 1. 📱 In the **Govee Home** app: **Settings → Apply for API Key** (arrives by email within a few minutes).
