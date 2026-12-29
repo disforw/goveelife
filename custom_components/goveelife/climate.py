@@ -291,19 +291,7 @@ class GoveeLifeClimate(ClimateEntity, GoveeLifePlatformEntity):
     @property
     def native_target_temperature(self) -> float | None:
         """Return the target temperature of the entity."""
-        # First try to get the temperature from the current preset mode
-        preset_mode = self.preset_mode
-        _LOGGER.debug(
-            "%s - %s: target_temperature: current preset mode: %s", self._api_id, self._identifier, preset_mode
-        )
-
-        if preset_mode and preset_mode in self._attr_preset_modes_mapping_set:
-            mode_value = self._attr_preset_modes_mapping_set[preset_mode].get("modeValue")
-            _LOGGER.debug("%s - %s: target_temperature: mode value: %s", self._api_id, self._identifier, mode_value)
-            if mode_value is not None and mode_value != 0:
-                return float(mode_value)
-
-        # If no preset mode temperature, read the temperature_setting instance the device exposes:
+        # Read the setpoint from the temperature_setting instance the device exposes:
         # heaters such as the H7130 use targetTemperature, kettles such as the H7170 use sliderTemperature.
         # Both report the setpoint under the "targetTemperature" key.
         value = GoveeAPI_GetCachedStateValue(
@@ -314,12 +302,22 @@ class GoveeLifeClimate(ClimateEntity, GoveeLifePlatformEntity):
             self._temperature_setting_instance or "sliderTemperature",
         )
         _LOGGER.debug("%s - %s: target_temperature: setting value: %s", self._api_id, self._identifier, value)
-        if value is None:
-            return None
-        temperature = value.get("targetTemperature")
-        if temperature is None:
-            return None
-        return float(temperature)
+        if value is not None:
+            temperature = value.get("targetTemperature")
+            if temperature is not None:
+                return float(temperature)
+
+        # Without a reported setpoint, fall back to the work mode's modeValue - but only where it is a
+        # temperature. For most modes it is a level or a recipe number (heater gearMode Low/Medium/High
+        # = 1/2/3, kettle Tea/Coffee presets 1-4), which is never a valid temperature of the device,
+        # while a mode such as the H713B's Auto reports its setpoint (e.g. 22) there.
+        work_mode = GoveeAPI_GetCachedStateValue(
+            self.hass, self._entry_id, self._device_cfg.get("device"), "devices.capabilities.work_mode", "workMode"
+        )
+        mode_value = work_mode.get("modeValue") if isinstance(work_mode, dict) else None
+        if isinstance(mode_value, (int, float)) and self.min_temp <= mode_value <= self.max_temp:
+            return float(mode_value)
+        return None
 
     async def async_set_temperature(self, **kwargs) -> None:
         """Set new target temperature."""

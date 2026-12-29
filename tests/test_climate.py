@@ -67,6 +67,65 @@ def test_target_temperature_reads_the_instance_the_device_exposes(fixture_file, 
         assert climate.target_temperature == expected
 
 
+def _cached_states(states):
+    """Fake GoveeAPI_GetCachedStateValue, answering from {(capability type, instance): state value}."""
+    return lambda hass, entry_id, device, cap_type, instance: states.get((cap_type, instance))
+
+
+TEMPERATURE_SETTING = "devices.capabilities.temperature_setting"
+WORK_MODE = "devices.capabilities.work_mode"
+
+
+@pytest.mark.parametrize(
+    ("fixture_file", "states", "expected"),
+    [
+        # modeValue is a level / recipe number here, never a temperature - it must not be reported as one
+        (
+            "h7133_2024-09-18.json",  # heater, gearMode Low (modeValue 1) - issue seen in the HACS review
+            {(WORK_MODE, "workMode"): {"workMode": 1, "modeValue": 1}},
+            None,
+        ),
+        (
+            "h7173_2026-01-18.json",  # kettle, Coffee recipe preset 1
+            {(WORK_MODE, "workMode"): {"workMode": 4, "modeValue": 1}},
+            None,
+        ),
+        # the real setpoint is read from the temperature setting, whatever the work mode says
+        (
+            "h7133_2024-09-18.json",
+            {
+                (WORK_MODE, "workMode"): {"workMode": 1, "modeValue": 1},
+                (TEMPERATURE_SETTING, "targetTemperature"): {"unit": "Celsius", "targetTemperature": 20},
+            },
+            20,
+        ),
+        (
+            "h7173_2026-01-18.json",
+            {
+                (WORK_MODE, "workMode"): {"workMode": 4, "modeValue": 1},
+                (TEMPERATURE_SETTING, "sliderTemperature"): {"unit": "Celsius", "targetTemperature": 90},
+            },
+            90,
+        ),
+        # the H713B's Auto mode reports its setpoint as modeValue, which lies within the temperature range
+        (
+            "h713b_2024-10-05.json",
+            {(WORK_MODE, "workMode"): {"workMode": 3, "modeValue": 22}},
+            22,
+        ),
+    ],
+)
+def test_target_temperature_ignores_mode_values_that_are_not_temperatures(fixture_file, states, expected):
+    """modeValue only counts as the target temperature where it is within the device's temperature range."""
+    device_cfg = _load_device_fixture(fixture_file)
+
+    with patch("custom_components.goveelife.climate.GoveeAPI_GetCachedStateValue") as cached:
+        cached.side_effect = _cached_states(states)
+        climate = _create_climate(device_cfg)
+
+        assert climate.native_target_temperature == expected
+
+
 @pytest.mark.parametrize(
     ("reported_unit", "expected_unit", "expected_min", "expected_max"),
     [
