@@ -35,7 +35,7 @@ We've had real success across these device families — exact models vary, and n
 
 | 🏷️ Device family | 🧰 Shows up as | 💡 What you get |
 |---|---|---|
-| **Lights** (bulbs, strips, panels, RGBIC) | `light` | On/off, brightness, RGB & color temp, scenes, DIY scenes, per-segment control |
+| **Lights** (bulbs, strips, panels, RGBIC) | `light` | On/off, brightness, RGB & color temp, scenes, DIY scenes |
 | **Fans & Air Purifiers** | `fan` | On/off, speed, preset/work modes |
 | **Heaters & Kettles** | `climate` | On/off, HVAC mode, target & current temperature |
 | **Humidifiers & Dehumidifiers** | `humidifier` | On/off, target humidity, mode |
@@ -86,7 +86,7 @@ curl -H 'Govee-API-Key: YOUR_KEY_HERE' \
      -o govee_devices.json
 ```
 
-The integration also ships a built-in [Diagnostics](https://www.home-assistant.io/integrations/diagnostics/) download for bug reports — it includes your device capability dump with sensitive data redacted.
+The integration also ships a built-in [Diagnostics](https://www.home-assistant.io/integrations/diagnostics/) download for bug reports — it includes your device capability dump. Your API key, device names and device IDs (MAC addresses) are redacted; devices are shown as `device_1`, `device_2`, … so the device list and the device states still line up.
 
 ## 🤝 Contributing
 
