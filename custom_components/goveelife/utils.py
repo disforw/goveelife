@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import uuid
 from datetime import date
@@ -20,13 +19,13 @@ from homeassistant.const import (
     CONF_TIMEOUT,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     CLOUD_API_HEADER_KEY,
     CLOUD_API_URL_OPENAPI,
     CONF_API_COUNT,
     DOMAIN,
-    STATE_DEBUG_FILENAME,
 )
 
 _LOGGER: Final = logging.getLogger(__name__)
@@ -56,25 +55,12 @@ async def async_GoveeAPI_CountRequests(hass: HomeAssistant, entry_id: str) -> No
         return None
 
 
-async def async_GoveeAPI_GETRequest(hass: HomeAssistant, entry_id: str, path: str) -> None:
-    """Async: Request device list via GoveeAPI"""
-    try:
-        debug_file = os.path.dirname(os.path.realpath(__file__)) + STATE_DEBUG_FILENAME
-        if os.path.isfile(debug_file):
-            _LOGGER.debug("%s - async_GoveeAPI_GETRequest: load debug file: %s", entry_id, debug_file)
-            with open(debug_file) as stream:
-                payload = json.load(stream)
-                return payload["data"]["cloud_devices"]
-    except Exception as e:
-        _LOGGER.error(
-            "%s - async_GoveeAPI_GETRequest: debug file load failed: %s (%s.%s)",
-            entry_id,
-            str(e),
-            e.__class__.__module__,
-            type(e).__name__,
-        )
-        return None
+async def async_GoveeAPI_GETRequest(hass: HomeAssistant, entry_id: str, path: str, return_status_code=False):
+    """Async: Perform a GET request via GoveeAPI
 
+    Returns the "data" of the response. A failed request returns None (API unreachable or no usable
+    response) or - when return_status_code is set - the HTTP status code of a non-200 response.
+    """
     try:
         _LOGGER.debug("%s - async_GoveeAPI_GETRequest: perform api request", entry_id)
         entry_data = hass.data[DOMAIN][entry_id]
@@ -93,14 +79,14 @@ async def async_GoveeAPI_GETRequest(hass: HomeAssistant, entry_id: str, path: st
                     _LOGGER.error(
                         "%s - async_GoveeAPI_GETRequest: Too many API requests - limit is 10000/Account/Day", entry_id
                     )
-                    return None
+                    return r.status if return_status_code else None
                 elif r.status == 401:
                     _LOGGER.error("%s - async_GoveeAPI_GETRequest: Unauthorized - check your APIKey", entry_id)
-                    return None
+                    return r.status if return_status_code else None
                 elif r.status != 200:
                     text = await r.text()
                     _LOGGER.error("%s - async_GoveeAPI_GETRequest: Failed: %s", entry_id, text)
-                    return None
+                    return r.status if return_status_code else None
 
                 _LOGGER.debug("%s - async_GoveeAPI_GETRequest: convert resulting json to object", entry_id)
                 return (await r.json())["data"]
@@ -117,6 +103,28 @@ async def async_GoveeAPI_GETRequest(hass: HomeAssistant, entry_id: str, path: st
             type(e).__name__,
         )
         return None
+
+
+async def async_GoveeAPI_CheckApiKey(hass: HomeAssistant, api_key: str, timeout: int) -> str | None:
+    """Async: Check an API key against the GoveeAPI.
+
+    Returns None when the API accepts the key, otherwise the config flow error key.
+    """
+    headers = {"Content-Type": "application/json", CLOUD_API_HEADER_KEY: api_key}
+    try:
+        session = async_get_clientsession(hass)
+        async with session.get(
+            CLOUD_API_URL_OPENAPI + "/user/devices", headers=headers, timeout=aiohttp.ClientTimeout(total=timeout)
+        ) as r:
+            if r.status == 401:
+                return "invalid_auth"
+            if r.status != 200:
+                _LOGGER.warning("async_GoveeAPI_CheckApiKey: unexpected HTTP status %s", r.status)
+                return "cannot_connect"
+            return None
+    except (TimeoutError, aiohttp.ClientError):
+        _LOGGER.warning("async_GoveeAPI_CheckApiKey: Govee API unreachable")
+        return "cannot_connect"
 
 
 async def async_GoveeAPI_POSTRequest(
@@ -201,23 +209,6 @@ async def async_GoveeAPI_GetDeviceState(
         return False
 
     try:
-        debug_file = os.path.dirname(os.path.realpath(__file__)) + STATE_DEBUG_FILENAME
-        if os.path.isfile(debug_file):
-            _LOGGER.debug("%s - async_GoveeAPI_GetDeviceState: load debug file: %s", entry_id, debug_file)
-            with open(debug_file) as stream:
-                payload = json.load(stream)
-                r = payload["data"]["cloud_states"][device_cfg.get("device")]
-    except Exception as e:
-        _LOGGER.error(
-            "%s - async_GoveeAPI_GetDeviceState: debug file load failed: %s (%s.%s)",
-            entry_id,
-            str(e),
-            e.__class__.__module__,
-            type(e).__name__,
-        )
-        return False
-
-    try:
         if r is None:
             r = await async_GoveeAPI_POSTRequest(hass, entry_id, "device/state", json_str, return_status_code)
             # A failed request returns None (API unreachable) or an HTTP status code (when
@@ -252,7 +243,6 @@ async def async_GoveeAPI_ControlDevice(
     """Async: Trigger device action via GoveeAPI"""
     try:
         entry_data = hass.data[DOMAIN][entry_id]
-        state_capability_json = json.dumps(state_capability)
         json_str = json.dumps(
             {
                 "requestId": "<dynamic_uuid>",
@@ -268,27 +258,6 @@ async def async_GoveeAPI_ControlDevice(
     except Exception as e:
         _LOGGER.error(
             "%s - async_GoveeAPI_ControlDevice: preparing values failed: %s (%s.%s)",
-            entry_id,
-            str(e),
-            e.__class__.__module__,
-            type(e).__name__,
-        )
-        return False
-
-    try:
-        debug_file = os.path.dirname(os.path.realpath(__file__)) + STATE_DEBUG_FILENAME
-        if os.path.isfile(debug_file):
-            _LOGGER.debug("%s - async_GoveeAPI_ControlDevice: create debug reply", entry_id)
-            state_capability["state"] = {"status": "success"}
-            state_capability_json = json.dumps(state_capability)
-            r = json.loads(
-                '{"requestId": "debug-dummy", "msg": "success", "code": 200, "capability": '
-                + state_capability_json
-                + "}"
-            )
-    except Exception as e:
-        _LOGGER.error(
-            "%s - async_GoveeAPI_ControlDevice: debug reply failed: %s (%s.%s)",
             entry_id,
             str(e),
             e.__class__.__module__,

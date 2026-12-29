@@ -13,6 +13,11 @@ from homeassistant.const import (
     CONF_SCAN_INTERVAL,
     CONF_TIMEOUT,
 )
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .const import (
     DEFAULT_NAME,
@@ -23,10 +28,16 @@ from .const import (
 
 _LOGGER: Final = logging.getLogger(__name__)
 
+# The API key is a credential: render it as a password field so it is not shown in clear text
+API_KEY_SELECTOR: Final = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+# Re-authentication only asks for the new API key
+REAUTH_SCHEMA: Final = vol.Schema({vol.Required(CONF_API_KEY): API_KEY_SELECTOR})
+
 GOVEELIFE_SCHEMA: Final = vol.Schema(
     {
         vol.Required(CONF_FRIENDLY_NAME, default=DEFAULT_NAME): cv.string,
-        vol.Required(CONF_API_KEY, default=None): cv.string,
+        vol.Required(CONF_API_KEY): API_KEY_SELECTOR,
         vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_POLL_INTERVAL): cv.positive_int,
         vol.Optional(CONF_TIMEOUT, default=DEFAULT_TIMEOUT): cv.positive_int,
     }
@@ -49,7 +60,7 @@ async def async_get_OPTIONS_GOVEELIFE_SCHEMA(current_data):
         OPTIONS_GOVEELIFE_SCHEMA: Final = vol.Schema(
             {
                 vol.Required(CONF_FRIENDLY_NAME, default=current_data.get(CONF_FRIENDLY_NAME, DEFAULT_NAME)): cv.string,
-                vol.Required(CONF_API_KEY, default=current_data.get(CONF_API_KEY)): cv.string,
+                vol.Required(CONF_API_KEY, default=current_data.get(CONF_API_KEY)): API_KEY_SELECTOR,
                 scan_interval_desc: cv.positive_int,
                 vol.Optional(CONF_TIMEOUT, default=current_data.get(CONF_TIMEOUT, DEFAULT_TIMEOUT)): cv.positive_int,
             }

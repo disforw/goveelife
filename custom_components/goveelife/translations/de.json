@@ -3,20 +3,32 @@
         "abort": {
             "single_instance_allowed": "Nur eine Instanz dieser Konfiguration is erlaubt.",
             "exception": "Es ist ein unbekannter Fehler aufgetreten - Bitte Logdateien prüfen.",
-            "not_supported": "Dieser workflow is leider noch nicht supportet. Bitte warte auf ein Versionsupdate."
+            "not_supported": "Dieser workflow is leider noch nicht supportet. Bitte warte auf ein Versionsupdate.",
+            "reauth_successful": "Der API key wurde aktualisiert."
         },
         "step": {
             "resource": {
                 "data": {
-					"friendly_name": "Name des GoveeLife accounts (nur Anzeigename)",
-					"api_key": "GoveeLife API key",
-					"scan_interval": "Poll intervall für status updates",
+                    "friendly_name": "Name des GoveeLife accounts (nur Anzeigename)",
+                    "api_key": "GoveeLife API key",
+                    "scan_interval": "Poll intervall für status updates",
                     "timeout": "Zeitüberschreitung für cloud anfragen"
                 },
                 "title": "GoveeLife konfigurieren",
                 "description": "Konfiguration"
+            },
+            "reauth_confirm": {
+                "title": "GoveeLife erneut authentifizieren",
+                "description": "Die Govee API hat den API key von **{name}** abgelehnt. Bitte gib einen neuen API key ein.",
+                "data": {
+                    "api_key": "GoveeLife API key"
+                }
             }
-        }        
+        },
+        "error": {
+            "invalid_auth": "Die Govee API hat diesen API key abgelehnt.",
+            "cannot_connect": "Verbindung zur Govee API fehlgeschlagen."
+        }
     },
     "options": {
         "abort": {
@@ -27,9 +39,9 @@
         "step": {
             "resource": {
                 "data": {
-					"friendly_name": "Name des GoveeLife accounts (nur Anzeigename)",
-					"api_key": "GoveeLife API key",
-					"scan_interval": "Poll intervall für status updates",
+                    "friendly_name": "Name des GoveeLife accounts (nur Anzeigename)",
+                    "api_key": "GoveeLife API key",
+                    "scan_interval": "Poll intervall für status updates",
                     "timeout": "Zeitüberschreitung für cloud anfragen"
                 },
                 "title": "GoveeLife konfigurieren",

@@ -12,6 +12,7 @@ from homeassistant.const import (
     CONF_SCAN_INTERVAL,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 
 from .const import (
@@ -58,10 +59,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     try:
         _LOGGER.debug("%s - async_setup_entry: Receiving cloud devices..", entry.entry_id)
-        api_devices = await async_GoveeAPI_GETRequest(hass, entry.entry_id, "user/devices")
-        if not api_devices:
-            return False
-        entry_data[CONF_DEVICES] = api_devices
+        api_devices = await async_GoveeAPI_GETRequest(hass, entry.entry_id, "user/devices", return_status_code=True)
     except Exception as e:
         _LOGGER.error(
             "%s - async_setup_entry: Receiving cloud devices failed: %s (%s.%s)",
@@ -71,6 +69,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             type(e).__name__,
         )
         return False
+
+    # Raised outside the try block above so the broad except does not swallow them
+    if api_devices == 401:
+        # Home Assistant starts the re-authentication flow for the user
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        raise ConfigEntryAuthFailed("Govee API rejected the API key (HTTP 401)")
+    if not api_devices or isinstance(api_devices, int):
+        # Timeout, rate limit (429), other HTTP errors or an empty answer: Home Assistant retries the setup
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        raise ConfigEntryNotReady("Could not receive the device list from the Govee API, will retry")
+    entry_data[CONF_DEVICES] = api_devices
 
     try:
         _LOGGER.debug("%s - async_setup_entry: Reconciling stale devices in registry", entry.entry_id)

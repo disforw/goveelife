@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from datetime import timedelta
 from typing import Final
 
@@ -29,7 +28,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpda
 from .const import (
     DEFAULT_NAME,
     DOMAIN,
-    STATE_DEBUG_FILENAME,
 )
 from .utils import async_GoveeAPI_GetDeviceState
 
@@ -223,14 +221,10 @@ class GoveeAPIUpdateCoordinator(DataUpdateCoordinator):
             raise UpdateFailed(f"Govee API state request failed ({result}), will retry on next poll")
 
     def _update_scan_interval(self) -> None:
-        """Apply a changed scan interval from the entry options (or the debug interval)."""
+        """Apply a changed scan interval from the entry options."""
         try:
             entry_data = self.hass.data[DOMAIN][self._entry_id]
             scan_interval = entry_data.get(CONF_SCAN_INTERVAL)
-            debug_file = os.path.dirname(os.path.realpath(__file__)) + STATE_DEBUG_FILENAME
-            if os.path.isfile(debug_file) and scan_interval is None:
-                scan_interval = 3600
-                _LOGGER.info("%s - GoveeAPIUpdateCoordinator: debug poll interval is %s seconds", DOMAIN, scan_interval)
 
             if scan_interval is not None:
                 scan_interval = timedelta(seconds=scan_interval)
