@@ -41,6 +41,7 @@ async def async_GoveeAPI_CountRequests(hass: HomeAssistant, entry_id: str) -> No
             v[CONF_COUNT] = int(v[CONF_COUNT]) + 1
         else:
             v[CONF_COUNT] = 1
+            v[ATTR_DATE] = today
         entry_data[CONF_API_COUNT] = v
 
         _LOGGER.debug("%s - async_GoveeAPI_CountRequests: %s -> %s", entry_id, v[ATTR_DATE], v[CONF_COUNT])

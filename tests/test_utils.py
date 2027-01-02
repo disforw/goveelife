@@ -1,15 +1,17 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from unittest.mock import AsyncMock, patch
 
 import aiohttp
 import pytest
-from homeassistant.const import CONF_STATE
+from homeassistant.const import ATTR_DATE, CONF_COUNT, CONF_STATE
 
-from custom_components.goveelife.const import DOMAIN
+from custom_components.goveelife.const import CONF_API_COUNT, DOMAIN
 from custom_components.goveelife.utils import (
     async_GoveeAPI_CheckApiKey,
+    async_GoveeAPI_CountRequests,
     async_GoveeAPI_GetDeviceState,
     async_GoveeAPI_GETRequest,
 )
@@ -53,6 +55,18 @@ async def test_get_device_state_success(ready_hass, mock_config_entry):
 
     assert result is True
     assert ready_hass.data[DOMAIN][mock_config_entry.entry_id][CONF_STATE]["AA:BB"] == payload
+
+
+async def test_count_requests_restarts_every_day(ready_hass, mock_config_entry):
+    counts = []
+    with patch("custom_components.goveelife.utils.date") as mock_date:
+        for day in (1, 1, 2, 2, 2, 3):
+            mock_date.today.return_value = date(2026, 1, day)
+            await async_GoveeAPI_CountRequests(ready_hass, mock_config_entry.entry_id)
+            count = ready_hass.data[DOMAIN][mock_config_entry.entry_id][CONF_API_COUNT]
+            counts.append((count[ATTR_DATE].day, count[CONF_COUNT]))
+
+    assert counts == [(1, 1), (1, 2), (2, 1), (2, 2), (2, 3), (3, 1)]
 
 
 class _FakeResponse:
